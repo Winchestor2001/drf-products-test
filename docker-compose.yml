@@ -1,0 +1,48 @@
+services:
+  web:
+    build: .
+    container_name: drf_web
+    env_file: .env
+    ports: ["8000:8000"]
+    volumes:
+      - ./:/app
+      - media:/app/media
+    depends_on:
+      db:
+        condition: service_healthy
+      es:
+        condition: service_healthy
+  db:
+    image: postgres:16-alpine
+    container_name: drf_db
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+  es:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.14.3
+    container_name: drf_es
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    ports: ["9200:9200"]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s http://localhost:9200 >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+volumes:
+  pgdata:
+  media:
